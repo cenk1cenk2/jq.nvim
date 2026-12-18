@@ -250,27 +250,7 @@ function M.run(opts)
             return
           end
 
-          local path
-          if require("plenary.path").new(filename):is_absolute() then
-            path = filename
-          else
-            local cwd, _, err = vim.uv.cwd()
-            if not cwd or err ~= nil then
-              log.error("Failed to get cwd: %s", err or {})
-
-              return
-            end
-
-            local p = require("plenary.path").new(cwd):joinpath(filename):absolute()
-
-            if not p then
-              log.error("Failed to get absolute path: %s", p)
-
-              return
-            end
-
-            path = p
-          end
+          local path = vim.fs.normalize(vim.fs.abspath(filename))
 
           local results = renderer:get_component_by_id("results")
           if results == nil then
@@ -332,30 +312,33 @@ function M.run(opts)
       return
     end
 
-    require("plenary.job")
-      :new({
-        command = vim.split(signal.command:get_value().command, " ")[1],
-        args = vim.list_extend(
+    local ok, err = pcall(
+      vim.system,
+      vim.list_extend(
+        { vim.split(signal.command:get_value().command, " ")[1] },
+        vim.list_extend(
           signal.command:get_value().arguments and signal.command:get_value().arguments ~= "" and vim.split(signal.command:get_value().arguments, " ") or {},
           vim.list_extend(signal.arguments:get_value() ~= "" and vim.split(signal.arguments:get_value(), " ") or {}, { signal.query:get_value() })
-        ),
-        writer = lines,
-        enabled_recording = true,
-        detached = true,
-        on_exit = function(j, code)
-          vim.schedule(function()
-            local component = renderer:get_component_by_id("results")
-            if component == nil then
-              return
-            end
+        )
+      ),
+      { stdin = lines, text = true, detach = true },
+      function(result)
+        vim.schedule(function()
+          local component = renderer:get_component_by_id("results")
+          if component == nil then
+            return
+          end
 
-            vim.api.nvim_set_option_value("filetype", signal.command:get_value().filetype, { buf = component.bufnr })
+          vim.api.nvim_set_option_value("filetype", signal.command:get_value().filetype, { buf = component.bufnr })
 
-            utils.set_component_buffer_content(component, code == 0 and j:result() or j:stderr_result())
-          end)
-        end,
-      })
-      :start()
+          utils.set_component_buffer_content(component, result.code == 0 and result.stdout or result.stderr)
+        end)
+      end
+    )
+
+    if not ok then
+      log.error("Failed to run command: %s", err)
+    end
   end, c.debounce)
 
   renderer:render(body)

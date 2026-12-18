@@ -87,14 +87,16 @@ end
 ---@param bufnr? number
 ---@return string
 function M.get_buffer_filepath(bufnr)
-  return require("plenary.path").new(vim.api.nvim_buf_get_name(bufnr or 0)):absolute()
+  return vim.fs.normalize(vim.fs.abspath(vim.api.nvim_buf_get_name(bufnr or 0)))
 end
 
 --- Returns the buffer relative file path in the project.
 ---@param bufnr? number
 ---@return string
 function M.get_project_buffer_filepath(bufnr)
-  return require("plenary.path").new(vim.api.nvim_buf_get_name(bufnr or 0)):make_relative()
+  local path = M.get_buffer_filepath(bufnr)
+
+  return vim.fs.relpath(vim.uv.cwd(), path) or path
 end
 
 ---@param renderer any
