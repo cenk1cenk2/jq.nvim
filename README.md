@@ -15,14 +15,14 @@ Run `jq` and variants like `yq` or `gojq` in an interactive window in Neovim and
 
 ## Installation
 
+Requires Neovim 0.11 or newer.
+
 ### `lazy.nvim`
 
 ```lua
 {
   "cenk1cenk2/jq.nvim",
   dependencies = {
-    -- https://github.com/nvim-lua/plenary.nvim
-    "nvim-lua/plenary.nvim",
     -- https://github.com/MunifTanjim/nui.nvim
     "MunifTanjim/nui.nvim",
     -- https://github.com/grapp-dev/nui-components.nvim
